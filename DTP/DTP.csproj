@@ -1,5 +1,14 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <Version>1.2.0</Version>
+    <AssemblyVersion>1.2.0.0</AssemblyVersion>
+    <FileVersion>1.2.0.0</FileVersion>
+    <Authors>Tim Huke</Authors>
+    <Company>Tim Huke (Open Source)</Company>
+    <Product>DTP - Daten Transfer Programm</Product>
+    <Description>Automatisierte Set-Bildung und Dokumentengenerierung</Description>
+    <Copyright>Copyright © 2026 Tim Huke</Copyright>
+
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>

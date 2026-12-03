@@ -20,17 +20,21 @@
             <!-- Logo / Name -->
             <TextBlock Grid.Column="0" Text="DTP" Foreground="#2196F3" FontWeight="Bold" FontSize="14" 
                        VerticalAlignment="Top" Margin="15 7 0 0" IsHitTestVisible="False"/>
-            <TextBlock Grid.Column="0" Text="1.1" Foreground="#1A78C2" FontWeight="Bold" FontSize="10" 
+            <TextBlock Grid.Column="0" Text="1.2" Foreground="#1A78C2" FontWeight="Bold" FontSize="10" 
                        VerticalAlignment="Top" Margin="48 7 5 0" IsHitTestVisible="False"/>
             <!-- Menü -->
             <Menu Grid.Column="1" VerticalAlignment="Top" Height="30">
-                <MenuItem Header="Datei" FontSize="12" >
+                <MenuItem Header="Datei" FontSize="12">
                     <MenuItem Header="Configuration Speichern" Command="{Binding SaveConfigCommand}"/>
                     <MenuItem Header="Beenden" Command="{Binding ExitAppCommand}"/>
                 </MenuItem>
                 
-                <MenuItem Header="Einstellungen" FontSize="12" >
+                <MenuItem Header="Einstellungen" FontSize="12">
                     <MenuItem Header="Metadaten" Command="{Binding OpenMetadataCommand}"/>
+                    <Separator/>
+                    <MenuItem Header="Auto-Import (Standard-Muster)"
+                              ToggleType="CheckBox"
+                              IsChecked="{Binding Step1ImportVM.AutoApplySavedPattern, Mode=TwoWay}"/>
                 </MenuItem>
                 
                 <MenuItem Header="Hilfe" FontSize="12">
@@ -41,7 +45,7 @@
             </Menu>
         </Grid>
 
-        <!-- Hauptbereich                  -->
+        <!-- Hauptbereich -->
         <Border Grid.Row="1">
             <Grid RowDefinitions="Auto, *">
 
@@ -71,7 +75,7 @@
             </Grid>
         </Border>
 
-        <!-- Metadaten-Manager             -->
+        <!-- Metadaten-Manager -->
         <Border Grid.Row="1" Grid.RowSpan="2" 
                 Background="#B3000000" 
                 IsVisible="{Binding IsMetadataOverlayVisible}" 
@@ -132,7 +136,7 @@
             </Border>
         </Border>
 
-        <!-- Info Panel                    -->
+        <!-- Info Panel -->
         <Border Grid.Row="1" Grid.RowSpan="2" 
                 Background="#B3000000" 
                 IsVisible="{Binding IsInfoOverlayVisible}" 
@@ -145,7 +149,7 @@
                     
                     <StackPanel Grid.Row="0" Margin="0,0,0,15">
                         <TextBlock Text="Über DTP (Daten Transfer Programm)" Foreground="#2196F3" FontSize="20" FontWeight="Bold"/>
-                        <TextBlock Text="Version 1.1 (P1 2026)" Foreground="Gray" FontSize="12"/>
+                        <TextBlock Text="Version 1.2 (2026)" Foreground="Gray" FontSize="12"/>
                         <TextBlock Text="Entwickelt von Tim Huke" Foreground="Gray" FontSize="12"/>
                     </StackPanel>
                     
@@ -156,7 +160,7 @@
                                <ScrollViewer Padding="10">
                                    <StackPanel Spacing="10">
                                        <TextBlock Text="Was ist DTP" Foreground="#2196F3" FontWeight="Bold"/>
-                                       <TextBlock Text="Das Daten Transfer Programm (DTP) ist ein Software-Tool zur Automatisierung der Dokumentengenerierung. Es nimmt Rohdaten (z. B. aus ERP-Exporten wie CSV- oder TXT-Dateien), bündelt zusammengehörige Bauteile und Seriennummern zu logischen Auftrags-Sets und fügt diese vollautomatisch in vordefinierte Word- (.docx) und Excel-Vorlagen (.xlsx) ein." Foreground="White" TextWrapping="Wrap"/>
+                                       <TextBlock Text="Das Daten Transfer Programm (DTP) ist ein Software-Tool zur Automatisierung der Dokumentengenerierung. Es nimmt Rohdaten (z. B. aus ERP-Exporten wie CSV-, TXT- oder Excel-Dateien), bündelt zusammengehörige Bauteile und Seriennummern zu logischen Auftrags-Sets und fügt diese vollautomatisch in vordefinierte Word- (.docx) und Excel-Vorlagen (.xlsx) ein." Foreground="White" TextWrapping="Wrap"/>
 
                                        <Border Height="1" Background="#444" Margin="0,10"/>
                                         
@@ -183,12 +187,21 @@
                            <TabItem Header="Patchnotes" FontSize="12">
                                <ScrollViewer Padding="10">
                                    <StackPanel Spacing="10">
-                                       <TextBlock Text="Update 1.1 (Template-Engine Update)" Foreground="#4CAF50" FontWeight="Bold" FontSize="16"/>
-                                       <TextBlock Text="• Core: 'Globale Dokumente' implementiert. Erzeugt ein einmaliges Master-Dokument über alle Aufträge hinweg." Foreground="White" TextWrapping="Wrap"/>
-                                       <TextBlock Text="• Core: Dynamische globale Zähler hinzugefügt (Gesamt_Auftraege, Summe_Bauteilname)." Foreground="White" TextWrapping="Wrap"/>
-                                       <TextBlock Text="• Core: Dateisperr-Schutz integriert. Vorlagen und Master-Dokumente umgehen Lock-Fehler via Temp-Ordner und Counter-Benennung." Foreground="White" TextWrapping="Wrap"/>
-                                       <TextBlock Text="• UI: Rohdaten-Liste (Schritt 1) kann nun alphabetisch und numerisch sortiert werden." Foreground="White" TextWrapping="Wrap"/>
-                                       <TextBlock Text="• UI: Handbuch um Globale-Syntax erweitert und Info-Panel auf Tabs umgestellt." Foreground="White" TextWrapping="Wrap"/>
+                                       <TextBlock Text="Update 1.2 (Importer &amp; Workflow Update)" Foreground="#4CAF50" FontWeight="Bold" FontSize="16"/>
+                                       <TextBlock Text="• Import: Sperrfreies Laden für geöffnete Dateien (.csv, .txt, .xlsx) sowie verbesserter Parser für Kommas und Anführungszeichen." Foreground="White" TextWrapping="Wrap"/>
+                                       <TextBlock Text="• Import: Live-Parser-Einstellungen mit 3-Zeilen-Vorschau, Zeichenfilter, speicherbarem Standard-Muster (inkl. Spaltenanzahl-Check) und Re-Import." Foreground="White" TextWrapping="Wrap"/>
+                                       <TextBlock Text="• Core: Bis zu 3 verlinkte Nummern pro Teil (SN, _Nr2, _Nr3) für Import, Verteilung, Export und Platzhalter-Prüfung." Foreground="White" TextWrapping="Wrap"/>
+                                       <TextBlock Text="• Export: Vorlagen lassen sich per Checkbox temporär für den Export aktivieren oder deaktivieren." Foreground="White" TextWrapping="Wrap"/>
+                                       <TextBlock Text="• UI: Verbessertes Drag &amp; Drop in Schritt 3 (inkl. Highlight &amp; automatischem FEHLT!-Ersatz) sowie Ein-Klick-Markierung der Mengenfelder in Schritt 2." Foreground="White" TextWrapping="Wrap"/>
+
+                                       <Border Height="1" Background="#444" Margin="0,10"/>
+
+                                       <TextBlock Text="Update 1.1 (Template-Engine Update)" Foreground="Gray" FontWeight="Bold" FontSize="16"/>
+                                       <TextBlock Text="• Core: 'Globale Dokumente' implementiert. Erzeugt ein einmaliges Master-Dokument über alle Aufträge hinweg." Foreground="DarkGray" TextWrapping="Wrap"/>
+                                       <TextBlock Text="• Core: Dynamische globale Zähler hinzugefügt (Gesamt_Auftraege, Summe_Bauteilname)." Foreground="DarkGray" TextWrapping="Wrap"/>
+                                       <TextBlock Text="• Core: Dateisperr-Schutz integriert. Vorlagen und Master-Dokumente umgehen Lock-Fehler via Temp-Ordner und Counter-Benennung." Foreground="DarkGray" TextWrapping="Wrap"/>
+                                       <TextBlock Text="• UI: Rohdaten-Liste (Schritt 1) kann nun alphabetisch und numerisch sortiert werden." Foreground="DarkGray" TextWrapping="Wrap"/>
+                                       <TextBlock Text="• UI: Handbuch um Globale-Syntax erweitert und Info-Panel auf Tabs umgestellt." Foreground="DarkGray" TextWrapping="Wrap"/>
                                        
                                        <Border Height="1" Background="#444" Margin="0,10"/>
 
@@ -211,7 +224,7 @@
             </Border>
         </Border>
 
-        <!-- Log                         -->
+        <!-- Log -->
         <Border Grid.Row="1" Grid.RowSpan="2" 
                 Background="#B3000000" 
                 IsVisible="{Binding IsLogOverlayVisible}"
@@ -246,20 +259,20 @@
             </Border>
         </Border>
 
-        <!-- Help / Handbuch -->
+<!-- Help / Handbuch -->
         <Border Grid.Row="1" Grid.RowSpan="2" 
                 Background="#B3000000" 
                 IsVisible="{Binding IsHelpOverlayVisible}" 
                 ZIndex="400">
             
-            <Border Background="#1A1A1A" CornerRadius="8" Width="700" Height="500" 
+            <Border Background="#1A1A1A" CornerRadius="8" Width="700" Height="520" 
                     BoxShadow="0 10 30 0 #000000" VerticalAlignment="Center" HorizontalAlignment="Center">
                 
                 <Grid RowDefinitions="Auto, *, Auto" Margin="25">
                     
                     <StackPanel Grid.Row="0" Margin="0,0,0,15">
                         <TextBlock Text="Platzhalter-Handbuch" Foreground="#2196F3" FontSize="20" FontWeight="Bold"/>
-                        <TextBlock Text="So verwendest du Teile, Seriennummern und Zähler in Word/Excel" Foreground="Gray" FontSize="12"/>
+                        <TextBlock Text="So verwendest du Teile, Seriennummern und Zähler in Word/Excel (mit oder ohne Leerzeichen in {{ ... }})" Foreground="Gray" FontSize="12"/>
                     </StackPanel>
                     
                     <Border Grid.Row="1" Background="#242424" CornerRadius="4" Padding="15">
@@ -267,19 +280,21 @@
                             <StackPanel Spacing="15">
                         
                                 <TextBlock Text="1. Normale Dokumente (Ein Bericht pro Auftrag)" Foreground="#2196F3" FontWeight="Bold" FontSize="15"/>
-                                <TextBlock Text="Beispiel: Ein Teil namens 'Produkt' hat 3 Seriennummern." Foreground="White" FontSize="12"/>
+                                <TextBlock Text="Beispiel: Ein Teil namens 'Produkt' hat 3 Seriennummern (und optionale Zusatznummern Nr2 / Nr3)." Foreground="White" FontSize="12" TextWrapping="Wrap"/>
                                 
                                 <StackPanel Spacing="3">
-                                    <TextBlock Text="• Nur die erste Seriennummer" Foreground="#4CAF50" FontWeight="Bold" FontSize="13"/>
-                                    <TextBlock Text="{}{{ Produkt }}" FontFamily="Consolas" Foreground="#FFC107"/>
-                                    <TextBlock Text="Ausgabe: SN-101 (Die erste Nummer. Ideal, wenn eh nur 1 Teil bestellt wurde)" Foreground="Gray" FontSize="12"/>
+                                    <TextBlock Text="• Nur die erste Seriennummer (und ihre verlinkten Zusatznummern)" Foreground="#4CAF50" FontWeight="Bold" FontSize="13"/>
+                                    <TextBlock Text="{}{{ Produkt }}   |   {{ Produkt_Nr2 }}   |   {{ Produkt_Nr3 }}" FontFamily="Consolas" Foreground="#FFC107"/>
+                                    <TextBlock Text="Ausgabe: SN-101 (sowie die dazugehörige 2. und 3. Nummer des ersten Teils)" Foreground="Gray" FontSize="12"/>
                                 </StackPanel>
 
                                 <StackPanel Spacing="3">
                                     <TextBlock Text="• Einzelne Nummern gezielt ansprechen (Für Listen &amp; Tabellen)" Foreground="#4CAF50" FontWeight="Bold" FontSize="13"/>
                                     <TextBlock Text="{}{{ Produkt_1 }}, {{ Produkt_2 }}, {{ Produkt_3 }}" FontFamily="Consolas" Foreground="#FFC107"/>
-                                    <TextBlock Text="Ausgabe: SN-101 (Zelle 1), SN-102 (Zelle 2) usw." Foreground="Gray" FontSize="12"/>
-                                    <TextBlock Text="Tipp: Bau dir deine Listen in Word/Excel einfach fest auf (z.B. 10 Zeilen). Platzhalter ohne hinterlegte Seriennummer bleiben leer!" Foreground="White" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                    <TextBlock Text="{}{{ Produkt_Nr2_1 }}, {{ Produkt_Nr2_2 }}, {{ Produkt_Nr2_3 }}" FontFamily="Consolas" Foreground="#FFC107"/>
+                                    <TextBlock Text="{}{{ Produkt_Nr3_1 }}, {{ Produkt_Nr3_2 }}, {{ Produkt_Nr3_3 }}" FontFamily="Consolas" Foreground="#FFC107"/>
+                                    <TextBlock Text="Ausgabe: Die jeweiligen Nummern der 1., 2. und 3. Position im Auftrag." Foreground="Gray" FontSize="12"/>
+                                    <TextBlock Text="Tipp: Bau dir deine Listen in Word/Excel einfach fest auf (z.B. 10 Zeilen). Platzhalter ohne hinterlegte Nummer bleiben automatisch leer!" Foreground="White" FontSize="11" TextWrapping="Wrap" Margin="0,5,0,0"/>
                                 </StackPanel>
 
                                 <Border Height="1" Background="#444" Margin="0,5"/>
@@ -290,26 +305,28 @@
                                 <StackPanel Spacing="3" Margin="0,5,0,0">
                                     <TextBlock Text="• Zähler und Summen" Foreground="#4CAF50" FontWeight="Bold" FontSize="13"/>
                                     <TextBlock Text="{}{{ Gesamt_Auftraege }} oder {{ Summe_Produkt }}" FontFamily="Consolas" Foreground="#FFC107"/>
-                                    <TextBlock Text="Ausgabe: 5 (Aufträge) oder 15 (Gesamtanzahl aller 'Produkte' aus allen Aufträgen)" Foreground="Gray" FontSize="12"/>
+                                    <TextBlock Text="Ausgabe: Gesamtanzahl der Aufträge oder Summe aller 'Produkte' über alle Aufträge." Foreground="Gray" FontSize="12"/>
                                 </StackPanel>
 
                                 <StackPanel Spacing="3">
                                     <TextBlock Text="• Auftrags-Metadaten abrufen" Foreground="#4CAF50" FontWeight="Bold" FontSize="13"/>
                                     <TextBlock Text="{}{{ Auftrag_1_Datum }} oder {{ Auftrag_2_Nutzer }}" FontFamily="Consolas" Foreground="#FFC107"/>
-                                    <TextBlock Text="Ausgabe: Das Datum aus dem 1. Auftrag, oder der Nutzer aus dem 2. Auftrag." Foreground="Gray" FontSize="12"/>
+                                    <TextBlock Text="Ausgabe: Das Datum aus dem 1. Auftrag bzw. der Nutzer aus dem 2. Auftrag." Foreground="Gray" FontSize="12"/>
                                 </StackPanel>
 
                                 <StackPanel Spacing="3">
                                     <TextBlock Text="• Seriennummern auftragsübergreifend abrufen" Foreground="#4CAF50" FontWeight="Bold" FontSize="13"/>
-                                    <TextBlock Text="{}{{ Produkt_1_2 }}" FontFamily="Consolas" Foreground="#FFC107"/>
-                                    <TextBlock Text="Logik: {Bauteilname}_{Seriennummer-Position}_{Auftrags-Position}" Foreground="LightGray" FontSize="11"/>
-                                    <TextBlock Text="Ausgabe: Die 1. Seriennummer des Teils 'Produkt' aus dem 2. Auftrag." Foreground="Gray" FontSize="12"/>
+                                    <TextBlock Text="{}{{ Produkt_1_2 }}   |   {{ Produkt_Nr2_1_2 }}   |   {{ Produkt_Nr3_1_2 }}" FontFamily="Consolas" Foreground="#FFC107"/>
+                                    <TextBlock Text="Logik: {Bauteilname}_{Position-im-Auftrag}_{Auftrags-Position}" Foreground="LightGray" FontSize="11"/>
+                                    <TextBlock Text="Ausgabe: Die 1. Position des Teils 'Produkt' (inkl. Nr2/Nr3) aus dem 2. Auftrag." Foreground="Gray" FontSize="12"/>
                                 </StackPanel>
 
                                 <Border Height="1" Background="#444" Margin="0,5"/>
 
-                                <TextBlock Text="Wichtiger Hinweis zu Sonderzeichen:" Foreground="#F44336" FontWeight="Bold" FontSize="12"/>
-                                <TextBlock Text="Wenn dein Teil Leerzeichen, Bindestriche oder Punkte enthält (z.B. 'Kabel Mat'), wird daraus intern ein Unterstrich. Du musst dann {{ Kabel_Mat_1 }} schreiben!" 
+                                <TextBlock Text="Wichtige Hinweise:" Foreground="#F44336" FontWeight="Bold" FontSize="12"/>
+                                <TextBlock Text="• Sonderzeichen: Leerzeichen, Bindestriche oder Punkte im Teilnamen werden intern zu Unterstrichen (z.B. 'Kabel Mat' → {{ Kabel_Mat_1 }})." 
+                                           Foreground="LightGray" TextWrapping="Wrap" FontSize="11"/>
+                                <TextBlock Text="• Schreibweise: Du kannst Platzhalter frei mit oder ohne Leerzeichen schreiben ({{ Produkt }} und {{Produkt}} funktionieren beide)." 
                                            Foreground="LightGray" TextWrapping="Wrap" FontSize="11"/>
                             </StackPanel>
                         </ScrollViewer>

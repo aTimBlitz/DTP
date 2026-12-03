@@ -29,14 +29,16 @@ public partial class Step2SetupViewModel : ViewModelBase
 
     public void InitializeFromRawData(ObservableCollection<RawDataRow> rawData)
     {
+        var previousQuantities = PartDistributions.ToDictionary(x => x.Teilebezeichnung, x => x.ItemsPerPackage);
+
         PartDistributions.Clear();
         var grouped = rawData
-            .GroupBy(x => x.Teilebezeichnung)
+            .GroupBy(x => string.IsNullOrWhiteSpace(x.Teilebezeichnung) ? "Unbekannt" : x.Teilebezeichnung)
             .Select(g => new PartDistributionItem
             {
-                Teilebezeichnung = string.IsNullOrWhiteSpace(g.Key) ? "Unbekannt" : g.Key,
+                Teilebezeichnung = g.Key,
                 GesamtStueck = g.Count(),
-                ItemsPerPackage = 1
+                ItemsPerPackage = previousQuantities.TryGetValue(g.Key, out var qty) ? qty : 1
             });
 
         foreach (var item in grouped) PartDistributions.Add(item);

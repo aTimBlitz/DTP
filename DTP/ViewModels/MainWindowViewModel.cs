@@ -16,10 +16,12 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private string _stepTitle = "Schritt 1: Daten laden";
     [ObservableProperty] private ViewModelBase _currentPage;
 
-    private readonly ViewModelBase _step1ImportVM;
-    private readonly ViewModelBase _step2SetupVM;
-    private readonly ViewModelBase _step3ReviewVM;
-    private readonly ViewModelBase _step4ExportVM;
+    private readonly Step1ImportViewModel _step1ImportVM;
+    private readonly Step2SetupViewModel _step2SetupVM;
+    private readonly Step3ReviewViewModel _step3ReviewVM;
+    private readonly Step4ExportViewModel _step4ExportVM;
+
+    public Step1ImportViewModel Step1ImportVM => _step1ImportVM;
 
     [ObservableProperty] private bool _isMetadataOverlayVisible = false;
     [ObservableProperty] private bool _isInfoOverlayVisible = false;
@@ -39,30 +41,22 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private bool _canGoNext = true;
 
     [RelayCommand]
-    private void OpenHelp()
-    {
-        IsHelpOverlayVisible = true;
-    }
+    private void OpenHelp() => IsHelpOverlayVisible = true;
 
     [RelayCommand]
-    private void CloseHelpOverlay()
-    {
-        IsHelpOverlayVisible = false;
-    }
+    private void CloseHelpOverlay() => IsHelpOverlayVisible = false;
 
     public MainWindowViewModel()
     {
-        SystemLogger.Add("System gestartet. DTP Version 1.0 (rc1) geladen.");
+        SystemLogger.Add("System gestartet. DTP Version 1.2 geladen.");
 
         _step1ImportVM = new Step1ImportViewModel();
         _step2SetupVM = new Step2SetupViewModel();
         _step3ReviewVM = new Step3ReviewViewModel();
         _step4ExportVM = new Step4ExportViewModel();
 
-        if (_step4ExportVM is Step4ExportViewModel step4)
-        {
-            step4.SaveConfigCallback = SaveConfig;
-        }
+        _step1ImportVM.SaveConfigCallback = SaveConfig;
+        _step4ExportVM.SaveConfigCallback = SaveConfig;
 
         CurrentPage = _step1ImportVM;
         UpdateNavigationState();
@@ -74,19 +68,26 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (CurrentStep < 3)
         {
-            if (CurrentStep == 0 && _step1ImportVM is Step1ImportViewModel step1 && _step2SetupVM is Step2SetupViewModel step2)
+            if (CurrentStep == 0)
             {
-                step2.InitializeFromRawData(step1.RawData);
-                step2.InitializeGlobalFields(CustomGlobals);
+                _step2SetupVM.InitializeFromRawData(_step1ImportVM.RawData);
+                _step2SetupVM.InitializeGlobalFields(CustomGlobals);
             }
-            else if (CurrentStep == 1 && _step1ImportVM is Step1ImportViewModel s1 && _step2SetupVM is Step2SetupViewModel s2 && _step3ReviewVM is Step3ReviewViewModel s3)
+            else if (CurrentStep == 1)
             {
-                s3.GenerateOrders(s1.RawData, s2.PartDistributions, s2.TargetPackageCount, CustomLocals, s2.UserTag, s2.TargetDate, s2.CustomGlobalValues);
+                _step3ReviewVM.GenerateOrders(
+                    _step1ImportVM.RawData,
+                    _step2SetupVM.PartDistributions,
+                    _step2SetupVM.TargetPackageCount,
+                    CustomLocals,
+                    _step2SetupVM.UserTag,
+                    _step2SetupVM.TargetDate,
+                    _step2SetupVM.CustomGlobalValues);
             }
-            else if (CurrentStep == 2 && _step3ReviewVM is Step3ReviewViewModel step3 && _step4ExportVM is Step4ExportViewModel step4)
+            else if (CurrentStep == 2)
             {
-                step4.OrdersToExport = step3.Orders;
-                step4.UpdatePlaceholderStatus();
+                _step4ExportVM.OrdersToExport = _step3ReviewVM.Orders;
+                _step4ExportVM.UpdatePlaceholderStatus();
             }
 
             CurrentStep++;
@@ -132,16 +133,10 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void OpenLog()
-    {
-        IsLogOverlayVisible = true;
-    }
+    private void OpenLog() => IsLogOverlayVisible = true;
 
     [RelayCommand]
-    private void CloseLogOverlay()
-    {
-        IsLogOverlayVisible = false;
-    }
+    private void CloseLogOverlay() => IsLogOverlayVisible = false;
 
     [RelayCommand]
     private void ClearLog()
@@ -151,61 +146,63 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void OpenMetadata()
-    {
-        IsMetadataOverlayVisible = true;
-    }
+    private void OpenMetadata() => IsMetadataOverlayVisible = true;
 
     public void LoadConfig()
     {
-        if (File.Exists("dtp_config.json"))
+        if (!File.Exists("dtp_config.json")) return;
+
+        try
         {
-            try
+            var json = File.ReadAllText("dtp_config.json");
+            var config = JsonDocument.Parse(json).RootElement;
+
+            CustomGlobals.Clear();
+            if (config.TryGetProperty("CustomGlobals", out var globals))
             {
-                var json = File.ReadAllText("dtp_config.json");
-                var config = JsonDocument.Parse(json).RootElement;
+                foreach (var item in globals.EnumerateArray()) CustomGlobals.Add(item.GetString() ?? "");
+            }
 
-                CustomGlobals.Clear();
-                if (config.TryGetProperty("CustomGlobals", out var globals))
+            CustomLocals.Clear();
+            if (config.TryGetProperty("CustomLocals", out var locals))
+            {
+                foreach (var item in locals.EnumerateArray()) CustomLocals.Add(item.GetString() ?? "");
+            }
+
+            if (config.TryGetProperty("LastExportPath", out var path))
+                _step4ExportVM.ExportFolderPath = path.GetString() ?? "";
+
+            if (config.TryGetProperty("GenerateSingleFiles", out var single))
+                _step4ExportVM.GenerateSingleFiles = single.GetBoolean();
+
+            if (config.TryGetProperty("GenerateCombinedFile", out var combined))
+                _step4ExportVM.GenerateCombinedFile = combined.GetBoolean();
+
+            if (config.TryGetProperty("ImportPattern", out var patternElem))
+            {
+                var pattern = JsonSerializer.Deserialize<ImportPatternConfig>(patternElem.GetRawText());
+                if (pattern != null)
                 {
-                    foreach (var item in globals.EnumerateArray()) CustomGlobals.Add(item.GetString() ?? "");
-                }
-
-                CustomLocals.Clear();
-                if (config.TryGetProperty("CustomLocals", out var locals))
-                {
-                    foreach (var item in locals.EnumerateArray()) CustomLocals.Add(item.GetString() ?? "");
-                }
-
-                if (_step4ExportVM is Step4ExportViewModel step4)
-                {
-                    if (config.TryGetProperty("LastExportPath", out var path))
-                        step4.ExportFolderPath = path.GetString() ?? "";
-
-                    if (config.TryGetProperty("GenerateSingleFiles", out var single))
-                        step4.GenerateSingleFiles = single.GetBoolean();
-
-                    if (config.TryGetProperty("GenerateCombinedFile", out var combined))
-                        step4.GenerateCombinedFile = combined.GetBoolean();
+                    _step1ImportVM.LoadImportConfig(pattern);
                 }
             }
-            catch {  }
         }
+        catch { }
     }
 
     [RelayCommand]
     public void SaveConfig()
     {
-        var step4 = _step4ExportVM as Step4ExportViewModel;
-
         var configObj = new
         {
             CustomGlobals = CustomGlobals.ToArray(),
             CustomLocals = CustomLocals.ToArray(),
 
-            LastExportPath = step4?.ExportFolderPath ?? "",
-            GenerateSingleFiles = step4?.GenerateSingleFiles ?? true,
-            GenerateCombinedFile = step4?.GenerateCombinedFile ?? false
+            LastExportPath = _step4ExportVM.ExportFolderPath ?? "",
+            GenerateSingleFiles = _step4ExportVM.GenerateSingleFiles,
+            GenerateCombinedFile = _step4ExportVM.GenerateCombinedFile,
+
+            ImportPattern = _step1ImportVM.ExportImportConfig()
         };
 
         var json = JsonSerializer.Serialize(configObj, new JsonSerializerOptions { WriteIndented = true });
@@ -245,30 +242,18 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void CloseMetadataOverlay()
-    {
-        IsMetadataOverlayVisible = false;
-    }
+    private void CloseMetadataOverlay() => IsMetadataOverlayVisible = false;
 
     [RelayCommand]
     private void SaveAndCloseMetadata()
     {
-        if (SaveMetadataPermanently)
-        {
-            SaveConfig();
-        }
+        if (SaveMetadataPermanently) SaveConfig();
         IsMetadataOverlayVisible = false;
     }
 
     [RelayCommand]
-    private void OpenInfo()
-    {
-        IsInfoOverlayVisible = true;
-    }
+    private void OpenInfo() => IsInfoOverlayVisible = true;
 
     [RelayCommand]
-    private void CloseInfoOverlay()
-    {
-        IsInfoOverlayVisible = false;
-    }
+    private void CloseInfoOverlay() => IsInfoOverlayVisible = false;
 }

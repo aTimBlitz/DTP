@@ -4,26 +4,44 @@
              x:DataType="vm:Step2SetupViewModel"
              x:Class="DTP.Views.Step2SetupView">
 
+    <UserControl.Styles>
+        <Style Selector="NumericUpDown">
+            <Setter Property="MinHeight" Value="24"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="6,0"/>
+        </Style>
+        <Style Selector="NumericUpDown /template/ ButtonSpinner">
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+        <Style Selector="NumericUpDown /template/ TextBox">
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Padding" Value="6,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Styles>
+
     <Grid RowDefinitions="Auto, Auto, *" Margin="8">
         
-        <!-- Globale einstellungen -->
+        <!-- Globale Einstellungen -->
         <Border Grid.Row="0" Background="#242424" CornerRadius="4" Padding="10,0" Margin="0,0,0,8" BoxShadow="0 0 2 0 #000000">
             <WrapPanel Orientation="Horizontal">
                 <StackPanel Orientation="Horizontal" Spacing="15" VerticalAlignment="Center">
                     <TextBlock Text="Anzahl Aufträge:" Foreground="White" FontWeight="Bold" VerticalAlignment="Center" FontSize="12" Padding="0,7"/>
-                    <NumericUpDown Value="{Binding TargetPackageCount}" Minimum="1" Maximum="100" Width="140" MinHeight="24" Height="24" FontSize="12" BorderThickness="0"/>
+                    <NumericUpDown Value="{Binding TargetPackageCount}" Minimum="1" Maximum="100" Width="140" FontSize="12" BorderThickness="0"/>
                 </StackPanel>
                 
                 <Border Width="1" Background="#444" Margin="12,0"/>
 
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,20,0">
                     <TextBlock Text="Nutzer:" Foreground="Gray" VerticalAlignment="Center" FontSize="12"/>
-                    <TextBox Text="{Binding UserTag}" Width="100" Height="24" MinHeight="24" VerticalContentAlignment="Center" FontSize="12" CornerRadius="4" BorderThickness="0" Padding="6,2" />
+                    <TextBox Text="{Binding UserTag}" GotFocus="OnSelectAllGotFocus" Width="100" Height="24" MinHeight="24" VerticalContentAlignment="Center" FontSize="12" CornerRadius="4" BorderThickness="0" Padding="6,2" />
                 </StackPanel>
                 
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,20,0">
                     <TextBlock Text="Datum:" Foreground="Gray" VerticalAlignment="Center" FontSize="12"/>
-                    <TextBox Text="{Binding TargetDate}" Width="100" Height="24" MinHeight="24" VerticalContentAlignment="Center" FontSize="12" CornerRadius="4" BorderThickness="0" Padding="6,2" />
+                    <TextBox Text="{Binding TargetDate}" GotFocus="OnSelectAllGotFocus" Width="100" Height="24" MinHeight="24" VerticalContentAlignment="Center" FontSize="12" CornerRadius="4" BorderThickness="0" Padding="6,2" />
                 </StackPanel>
 
                 <ItemsControl ItemsSource="{Binding CustomGlobalValues}" VerticalAlignment="Center">
@@ -37,7 +55,7 @@
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,20,0">
                                 <TextBlock Text="{Binding Key, StringFormat='{}{0}:'}" Foreground="Gray" VerticalAlignment="Center" FontSize="12"/>
-                                <TextBox Text="{Binding Value}" Width="100" Height="24" MinHeight="24" VerticalContentAlignment="Center" FontSize="12" CornerRadius="4" BorderThickness="0" Padding="6,2" />
+                                <TextBox Text="{Binding Value}" GotFocus="OnSelectAllGotFocus" Width="100" Height="24" MinHeight="24" VerticalContentAlignment="Center" FontSize="12" CornerRadius="4" BorderThickness="0" Padding="6,2" />
                             </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
@@ -45,6 +63,10 @@
 
             </WrapPanel>
         </Border>
+
+        <!-- Hinweis -->
+        <TextBlock Grid.Row="1" Text="Verteilung: Stückzahl pro Auftrag festlegen (0 = Teil nicht verteilen)" 
+                   Foreground="Gray" FontSize="11" Margin="0,0,0,5"/>
 
         <!-- Teile Verteilung -->
         <Border Grid.Row="2" Background="Transparent" CornerRadius="4" BoxShadow="0 0 2 0 #000000" ClipToBounds="False">
@@ -63,7 +85,18 @@
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Teilebezeichnung" Binding="{Binding Teilebezeichnung}" IsReadOnly="True" Width="*"/>
                     <DataGridTextColumn Header="Gesamt" Binding="{Binding GesamtStueck}" IsReadOnly="True" Width="150"/>
-                    <DataGridTextColumn Header="Stück pro Auftrag" Binding="{Binding ItemsPerPackage}" IsReadOnly="False" Width="160"/>
+                    <DataGridTemplateColumn Header="Stück pro Auftrag" Width="160">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:PartDistributionItem">
+                                <NumericUpDown Value="{Binding ItemsPerPackage}"
+                                               Minimum="0" Maximum="999"
+                                               Background="#242424"
+                                               BorderThickness="0"
+                                               FontSize="12"
+                                               Margin="4,2"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                 </DataGrid.Columns>
             </DataGrid>
         </Border>

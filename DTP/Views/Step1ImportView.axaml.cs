@@ -1,8 +1,8 @@
 using Avalonia.Controls;
-using System.ComponentModel;
-using DTP.ViewModels;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
+using DTP.ViewModels;
+using System.ComponentModel;
 using System.Linq;
 
 namespace DTP.Views;
@@ -15,7 +15,6 @@ public partial class Step1ImportView : UserControl
 
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DropEvent, OnFileDropped);
-
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
     }
 
@@ -25,7 +24,10 @@ public partial class Step1ImportView : UserControl
         {
             var files = e.DataTransfer.TryGetFiles();
 
-            var validFile = files?.FirstOrDefault(f => f.Name.ToLower().EndsWith(".csv") || f.Name.ToLower().EndsWith(".txt"));
+            var validFile = files?.FirstOrDefault(f =>
+                f.Name.EndsWith(".csv", System.StringComparison.OrdinalIgnoreCase) ||
+                f.Name.EndsWith(".txt", System.StringComparison.OrdinalIgnoreCase) ||
+                f.Name.EndsWith(".xlsx", System.StringComparison.OrdinalIgnoreCase));
 
             if (validFile is IStorageFile storageFile && DataContext is Step1ImportViewModel vm)
             {
@@ -42,7 +44,7 @@ public partial class Step1ImportView : UserControl
         if (DataContext is Step1ImportViewModel vm)
         {
             vm.PropertyChanged += Vm_PropertyChanged;
-            RebuildColumns(vm);
+            RebuildAllGrids(vm);
         }
     }
 
@@ -50,7 +52,7 @@ public partial class Step1ImportView : UserControl
     {
         if (e.PropertyName == nameof(Step1ImportViewModel.ColumnNames) && sender is Step1ImportViewModel vm)
         {
-            RebuildColumns(vm);
+            RebuildAllGrids(vm);
         }
     }
 
@@ -67,18 +69,30 @@ public partial class Step1ImportView : UserControl
         }
     }
 
-    private void RebuildColumns(Step1ImportViewModel vm)
+    private void RebuildAllGrids(Step1ImportViewModel vm)
     {
-        if (PreviewGrid == null || vm.ColumnNames == null) return;
+        RebuildColumns(PreviewGrid, vm, keepFirstColumn: true);
 
-        while (PreviewGrid.Columns.Count > 1)
+        var parserGrid = this.FindControl<DataGrid>("ParserPreviewGrid");
+        if (parserGrid != null)
         {
-            PreviewGrid.Columns.RemoveAt(1);
+            RebuildColumns(parserGrid, vm, keepFirstColumn: false);
+        }
+    }
+
+    private static void RebuildColumns(DataGrid? grid, Step1ImportViewModel vm, bool keepFirstColumn)
+    {
+        if (grid == null || vm.ColumnNames == null) return;
+
+        int minCols = keepFirstColumn ? 1 : 0;
+        while (grid.Columns.Count > minCols)
+        {
+            grid.Columns.RemoveAt(minCols);
         }
 
         for (int i = 0; i < vm.ColumnNames.Count; i++)
         {
-            PreviewGrid.Columns.Add(new DataGridTextColumn
+            grid.Columns.Add(new DataGridTextColumn
             {
                 Header = vm.ColumnNames[i],
                 Binding = new Avalonia.Data.Binding($"[{i}]"),

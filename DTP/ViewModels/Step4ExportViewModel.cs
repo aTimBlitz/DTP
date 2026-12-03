@@ -45,8 +45,10 @@ public partial class TemplateFileItem : ObservableObject
     [ObservableProperty] private string _filePath = string.Empty;
     [ObservableProperty] private string _fileName = string.Empty;
     [ObservableProperty] private bool _isGlobal = false;
+    [ObservableProperty] private bool _isEnabled = true;
 
     public ObservableCollection<PlaceholderItem> FoundPlaceholders { get; } = new();
+    public HashSet<string> RawPlaceholderTokens { get; } = new();
 }
 
 public partial class Step4ExportViewModel : ViewModelBase
@@ -63,10 +65,28 @@ public partial class Step4ExportViewModel : ViewModelBase
     [ObservableProperty] private int _exportProgress = 0;
     [ObservableProperty] private string _exportStatusText = "Warte auf Start...";
 
-    public System.Action? SaveConfigCallback { get; set; }
+    public Action? SaveConfigCallback { get; set; }
 
     public Step4ExportViewModel()
     {
+    }
+
+    private static string SanitizeKey(string name) =>
+        name.Replace(" ", "_").Replace("-", "_").Replace(".", "_");
+
+    private static string ResolveOrderId(OrderPackage order)
+    {
+        var meta = order.LocalMetadata.FirstOrDefault(m =>
+            (m.Key == "Auftragsnummer" || m.Key == "Auftrag") &&
+            !string.IsNullOrWhiteSpace(m.Value));
+
+        return meta != null ? meta.Value : order.OrderName;
+    }
+
+    private static void SetOrCombineAvailability(Dictionary<string, bool> dict, string key, bool hasContent)
+    {
+        if (!dict.ContainsKey(key)) dict[key] = hasContent;
+        else dict[key] |= hasContent;
     }
 
     [RelayCommand]
@@ -142,42 +162,40 @@ public partial class Step4ExportViewModel : ViewModelBase
         {
             foreach (var meta in order.LocalMetadata)
             {
-                bool hasContent = !string.IsNullOrWhiteSpace(meta.Value?.ToString());
-
-                if (!normalKeys.ContainsKey(meta.Key)) normalKeys[meta.Key] = hasContent;
-                else normalKeys[meta.Key] |= hasContent;
-
+                bool hasContent = !string.IsNullOrWhiteSpace(meta.Value);
+                SetOrCombineAvailability(normalKeys, meta.Key, hasContent);
                 globalKeys[$"Auftrag_{orderIndex}_{meta.Key}"] = hasContent;
             }
 
-            string rawOrderId = order.OrderName;
-            var auftragMeta = order.LocalMetadata.FirstOrDefault(m => m.Key == "Auftragsnummer");
-            if (auftragMeta != null && auftragMeta.Value?.ToString() is string val && !string.IsNullOrWhiteSpace(val))
-            {
-                rawOrderId = val;
-            }
+            string rawOrderId = ResolveOrderId(order);
             globalKeys[$"Auftrag_{orderIndex}"] = !string.IsNullOrWhiteSpace(rawOrderId);
 
             foreach (var part in order.AssignedParts)
             {
-                string safeKey = part.PartName.Replace(" ", "_").Replace("-", "_").Replace(".", "_");
-                bool hasFirstContent = part.SerialNumbers.Count > 0 && !string.IsNullOrWhiteSpace(part.SerialNumbers[0]);
+                string safeKey = SanitizeKey(part.PartName);
+                var first = part.SerialNumbers.FirstOrDefault();
 
-                if (!normalKeys.ContainsKey(safeKey)) normalKeys[safeKey] = hasFirstContent;
-                else normalKeys[safeKey] |= hasFirstContent;
+                SetOrCombineAvailability(normalKeys, safeKey, first != null && !first.IsMissing && !string.IsNullOrWhiteSpace(first.SerialNumber));
+                SetOrCombineAvailability(normalKeys, $"{safeKey}_Nr2", first != null && !first.IsMissing && !string.IsNullOrWhiteSpace(first.SecondNumber));
+                SetOrCombineAvailability(normalKeys, $"{safeKey}_Nr3", first != null && !first.IsMissing && !string.IsNullOrWhiteSpace(first.ThirdNumber));
 
                 if (!typeCounts.ContainsKey(safeKey)) typeCounts[safeKey] = 0;
-                typeCounts[safeKey] += part.SerialNumbers.Count;
+                typeCounts[safeKey] += part.SerialNumbers.Count(x => !x.IsMissing);
 
                 for (int i = 0; i < part.SerialNumbers.Count; i++)
                 {
-                    string keyIter = $"{safeKey}_{i + 1}";
-                    bool hasIterContent = !string.IsNullOrWhiteSpace(part.SerialNumbers[i]);
+                    var entry = part.SerialNumbers[i];
+                    bool hasSn = !entry.IsMissing && !string.IsNullOrWhiteSpace(entry.SerialNumber);
+                    bool hasNr2 = !entry.IsMissing && !string.IsNullOrWhiteSpace(entry.SecondNumber);
+                    bool hasNr3 = !entry.IsMissing && !string.IsNullOrWhiteSpace(entry.ThirdNumber);
 
-                    if (!normalKeys.ContainsKey(keyIter)) normalKeys[keyIter] = hasIterContent;
-                    else normalKeys[keyIter] |= hasIterContent;
+                    SetOrCombineAvailability(normalKeys, $"{safeKey}_{i + 1}", hasSn);
+                    SetOrCombineAvailability(normalKeys, $"{safeKey}_Nr2_{i + 1}", hasNr2);
+                    SetOrCombineAvailability(normalKeys, $"{safeKey}_Nr3_{i + 1}", hasNr3);
 
-                    globalKeys[$"{safeKey}_{i + 1}_{orderIndex}"] = hasIterContent;
+                    globalKeys[$"{safeKey}_{i + 1}_{orderIndex}"] = hasSn;
+                    globalKeys[$"{safeKey}_Nr2_{i + 1}_{orderIndex}"] = hasNr2;
+                    globalKeys[$"{safeKey}_Nr3_{i + 1}_{orderIndex}"] = hasNr3;
                 }
             }
             orderIndex++;
@@ -188,11 +206,8 @@ public partial class Step4ExportViewModel : ViewModelBase
             globalKeys[$"Summe_{kvp.Key}"] = kvp.Value > 0;
         }
 
-        var existingGlobal = globalKeys.Keys.ToList();
-        foreach (var k in existingGlobal) globalKeys[$" {k} "] = globalKeys[k];
-
-        var existingNormal = normalKeys.Keys.ToList();
-        foreach (var k in existingNormal) normalKeys[$" {k} "] = normalKeys[k];
+        foreach (var k in globalKeys.Keys.ToList()) globalKeys[$" {k} "] = globalKeys[k];
+        foreach (var k in normalKeys.Keys.ToList()) normalKeys[$" {k} "] = normalKeys[k];
 
         foreach (var template in SelectedTemplates)
         {
@@ -213,10 +228,7 @@ public partial class Step4ExportViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void RefreshPlaceholderStatus()
-    {
-        UpdatePlaceholderStatus();
-    }
+    private void RefreshPlaceholderStatus() => UpdatePlaceholderStatus();
 
     [RelayCommand]
     private void RemoveTemplate(TemplateFileItem item)
@@ -228,23 +240,38 @@ public partial class Step4ExportViewModel : ViewModelBase
     {
         try
         {
-            using var fileStream = new System.IO.FileStream(item.FilePath, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite);
-            using var archive = new System.IO.Compression.ZipArchive(fileStream, System.IO.Compression.ZipArchiveMode.Read);
+            using var fileStream = new FileStream(item.FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var archive = new ZipArchive(fileStream, ZipArchiveMode.Read);
 
-            var targetEntry = archive.Entries.FirstOrDefault(e => e.FullName == "word/document.xml" || e.FullName == "xl/sharedStrings.xml");
-            if (targetEntry != null)
+            var targetEntries = archive.Entries.Where(e =>
+                e.FullName == "word/document.xml" ||
+                (e.FullName.StartsWith("word/header") && e.FullName.EndsWith(".xml")) ||
+                (e.FullName.StartsWith("word/footer") && e.FullName.EndsWith(".xml")) ||
+                e.FullName == "xl/sharedStrings.xml");
+
+            var found = new HashSet<string>();
+            foreach (var entry in targetEntries)
             {
-                using var stream = targetEntry.Open();
-                using var reader = new System.IO.StreamReader(stream);
+                using var stream = entry.Open();
+                using var reader = new StreamReader(stream);
                 var xml = reader.ReadToEnd();
 
-                var plainText = System.Text.RegularExpressions.Regex.Replace(xml, "<.*?>", string.Empty);
-                var matches = System.Text.RegularExpressions.Regex.Matches(plainText, @"\{\{(.*?)\}\}");
+                var plainText = Regex.Replace(xml, "<.*?>", string.Empty);
+                var matches = Regex.Matches(plainText, @"\{\{(.*?)\}\}");
 
-                var uniquePlaceholders = matches.Select(m => m.Groups[1].Value.Trim()).Distinct();
-                foreach (var ph in uniquePlaceholders)
+                foreach (Match m in matches)
                 {
-                    item.FoundPlaceholders.Add(new PlaceholderItem { Name = ph });
+                    string rawInner = m.Groups[1].Value;
+                    if (!string.IsNullOrWhiteSpace(rawInner))
+                    {
+                        item.RawPlaceholderTokens.Add(rawInner);
+                    }
+
+                    string ph = rawInner.Trim();
+                    if (!string.IsNullOrWhiteSpace(ph) && found.Add(ph))
+                    {
+                        item.FoundPlaceholders.Add(new PlaceholderItem { Name = ph });
+                    }
                 }
             }
         }
@@ -268,7 +295,8 @@ public partial class Step4ExportViewModel : ViewModelBase
     [RelayCommand]
     private async Task StartExportAsync()
     {
-        if (SelectedTemplates.Count == 0 || string.IsNullOrWhiteSpace(ExportFolderPath) || OrdersToExport.Count == 0) return;
+        var activeTemplates = SelectedTemplates.Where(t => t.IsEnabled).ToList();
+        if (activeTemplates.Count == 0 || string.IsNullOrWhiteSpace(ExportFolderPath) || OrdersToExport.Count == 0) return;
 
         SaveConfigCallback?.Invoke();
 
@@ -278,50 +306,52 @@ public partial class Step4ExportViewModel : ViewModelBase
 
         bool actualGenerateSingleFiles = GenerateSingleFiles || !GenerateCombinedFile;
 
-        SystemLogger.Add($"Export gestartet. Einzeldokumente: {actualGenerateSingleFiles}, Combined: {GenerateCombinedFile}");
+        SystemLogger.Add($"Export gestartet ({activeTemplates.Count}/{SelectedTemplates.Count} aktive Vorlagen). Einzeldokumente: {actualGenerateSingleFiles}, Combined: {GenerateCombinedFile}");
 
         await Task.Run(() =>
         {
             try
             {
-                var normalTemplates = SelectedTemplates.Where(t => !t.IsGlobal).ToList();
-                var globalTemplates = SelectedTemplates.Where(t => t.IsGlobal).ToList();
+                var normalTemplates = activeTemplates.Where(t => !t.IsGlobal).ToList();
+                var globalTemplates = activeTemplates.Where(t => t.IsGlobal).ToList();
 
                 int totalTasks = (OrdersToExport.Count * normalTemplates.Count) + globalTemplates.Count;
+                if (totalTasks == 0) totalTasks = 1;
                 int currentTask = 0;
 
+                var allRawTokens = new HashSet<string>(activeTemplates.SelectMany(t => t.RawPlaceholderTokens));
+
                 var generatedFilesMap = new Dictionary<TemplateFileItem, List<string>>();
-                foreach (var t in SelectedTemplates) generatedFilesMap[t] = new List<string>();
+                foreach (var t in activeTemplates) generatedFilesMap[t] = new List<string>();
 
                 string tempDir = Path.Combine(Path.GetTempPath(), "DTP_TempFiles_" + Guid.NewGuid());
                 Directory.CreateDirectory(tempDir);
 
                 var safeTemplatePaths = new Dictionary<TemplateFileItem, string>();
-                foreach (var template in SelectedTemplates)
+                foreach (var template in activeTemplates)
                 {
                     string tempPath = Path.Combine(tempDir, "TMP_" + template.FileName);
-                    File.Copy(template.FilePath, tempPath, true);
+                    CopyFileSafe(template.FilePath, tempPath);
                     safeTemplatePaths[template] = tempPath;
                 }
 
-                var allRequestedPlaceholders = new HashSet<string>(SelectedTemplates.SelectMany(t => t.FoundPlaceholders.Select(p => p.Name)));
-                var globalContext = new Dictionary<string, object>();
+                var allRequestedPlaceholders = new HashSet<string>(activeTemplates.SelectMany(t => t.FoundPlaceholders.Select(p => p.Name)));
 
-                globalContext["Gesamt_Auftraege"] = OrdersToExport.Count;
-                globalContext["Datum"] = DateTime.Now.ToString("dd.MM.yyyy");
+                // ==========================================
+                // 1. GLOBALER KONTEXT
+                // ==========================================
+                var globalContext = new Dictionary<string, object>
+                {
+                    ["Gesamt_Auftraege"] = OrdersToExport.Count,
+                    ["Datum"] = DateTime.Now.ToString("dd.MM.yyyy")
+                };
 
                 var typeCounts = new Dictionary<string, int>();
 
                 int orderIndexForGlobal = 1;
                 foreach (var order in OrdersToExport)
                 {
-                    string rawOrderId = order.OrderName;
-                    var auftragMeta = order.LocalMetadata.FirstOrDefault(m => m.Key == "Auftrag");
-                    if (auftragMeta != null && auftragMeta.Value?.ToString() is string val && !string.IsNullOrWhiteSpace(val))
-                    {
-                        rawOrderId = val;
-                    }
-                    globalContext[$"Auftrag_{orderIndexForGlobal}"] = rawOrderId;
+                    globalContext[$"Auftrag_{orderIndexForGlobal}"] = ResolveOrderId(order);
 
                     foreach (var meta in order.LocalMetadata)
                     {
@@ -330,14 +360,17 @@ public partial class Step4ExportViewModel : ViewModelBase
 
                     foreach (var part in order.AssignedParts)
                     {
-                        string safeKey = part.PartName.Replace(" ", "_").Replace("-", "_").Replace(".", "_");
+                        string safeKey = SanitizeKey(part.PartName);
 
                         if (!typeCounts.ContainsKey(safeKey)) typeCounts[safeKey] = 0;
-                        typeCounts[safeKey] += part.SerialNumbers.Count;
+                        typeCounts[safeKey] += part.SerialNumbers.Count(x => !x.IsMissing);
 
                         for (int i = 0; i < part.SerialNumbers.Count; i++)
                         {
-                            globalContext[$"{safeKey}_{i + 1}_{orderIndexForGlobal}"] = part.SerialNumbers[i];
+                            var entry = part.SerialNumbers[i];
+                            globalContext[$"{safeKey}_{i + 1}_{orderIndexForGlobal}"] = entry.SerialNumber;
+                            globalContext[$"{safeKey}_Nr2_{i + 1}_{orderIndexForGlobal}"] = entry.SecondNumber;
+                            globalContext[$"{safeKey}_Nr3_{i + 1}_{orderIndexForGlobal}"] = entry.ThirdNumber;
                         }
                     }
                     orderIndexForGlobal++;
@@ -348,12 +381,14 @@ public partial class Step4ExportViewModel : ViewModelBase
                     globalContext[$"Summe_{kvp.Key}"] = kvp.Value;
                 }
 
-                var existingKeys = globalContext.Keys.ToList();
-                foreach (var k in existingKeys)
+                foreach (var k in globalContext.Keys.ToList())
                 {
                     globalContext[$" {k} "] = globalContext[k];
                 }
 
+                // ==========================================
+                // 2. NORMALE DOKUMENTE (PRO AUFTRAG)
+                // ==========================================
                 foreach (var order in OrdersToExport)
                 {
                     var context = new Dictionary<string, object>();
@@ -361,26 +396,40 @@ public partial class Step4ExportViewModel : ViewModelBase
 
                     foreach (var part in order.AssignedParts)
                     {
-                        string safeKey = part.PartName.Replace(" ", "_").Replace("-", "_").Replace(".", "_");
-                        context[safeKey] = part.SerialNumbers.FirstOrDefault() ?? "";
+                        string safeKey = SanitizeKey(part.PartName);
+                        var first = part.SerialNumbers.FirstOrDefault();
+
+                        context[safeKey] = first?.SerialNumber ?? "";
+                        context[$"{safeKey}_Nr2"] = first?.SecondNumber ?? "";
+                        context[$"{safeKey}_Nr3"] = first?.ThirdNumber ?? "";
 
                         for (int i = 0; i < part.SerialNumbers.Count; i++)
                         {
-                            context[$"{safeKey}_{i + 1}"] = part.SerialNumbers[i];
+                            var entry = part.SerialNumbers[i];
+                            context[$"{safeKey}_{i + 1}"] = entry.SerialNumber;
+                            context[$"{safeKey}_Nr2_{i + 1}"] = entry.SecondNumber;
+                            context[$"{safeKey}_Nr3_{i + 1}"] = entry.ThirdNumber;
                         }
+                    }
+
+                    foreach (var k in context.Keys.ToList())
+                    {
+                        context[$" {k} "] = context[k];
                     }
 
                     foreach (var ph in allRequestedPlaceholders)
                     {
                         if (!context.ContainsKey(ph)) context[ph] = "";
+                        if (!context.ContainsKey($" {ph} ")) context[$" {ph} "] = "";
                     }
 
-                    string rawOrderId = order.OrderName;
-                    if (context.TryGetValue("Auftragsnummer", out object? metaObj) && metaObj?.ToString() is string val && !string.IsNullOrWhiteSpace(val))
+                    foreach (var rawToken in allRawTokens)
                     {
-                        rawOrderId = val;
+                        string trimmed = rawToken.Trim();
+                        context[rawToken] = context.TryGetValue(trimmed, out var val) ? val : "";
                     }
 
+                    string rawOrderId = ResolveOrderId(order);
                     string safeOrderId = string.Join("_", rawOrderId.Split(Path.GetInvalidFileNameChars()));
 
                     foreach (var template in normalTemplates)
@@ -422,13 +471,23 @@ public partial class Step4ExportViewModel : ViewModelBase
                     }
                 }
 
+                // ==========================================
+                // 3. GLOBALE DOKUMENTE
+                // ==========================================
+                foreach (var ph in allRequestedPlaceholders)
+                {
+                    if (!globalContext.ContainsKey(ph)) globalContext[ph] = "";
+                    if (!globalContext.ContainsKey($" {ph} ")) globalContext[$" {ph} "] = "";
+                }
+
+                foreach (var rawToken in allRawTokens)
+                {
+                    string trimmed = rawToken.Trim();
+                    globalContext[rawToken] = globalContext.TryGetValue(trimmed, out var val) ? val : "";
+                }
+
                 foreach (var template in globalTemplates)
                 {
-                    foreach (var ph in allRequestedPlaceholders)
-                    {
-                        if (!globalContext.ContainsKey(ph)) globalContext[ph] = "";
-                    }
-
                     string rawTName = Path.GetFileNameWithoutExtension(template.FileName);
                     string safeTName = string.Join("_", rawTName.Split(Path.GetInvalidFileNameChars()));
                     string ext = Path.GetExtension(template.FileName).ToLower();
@@ -465,6 +524,9 @@ public partial class Step4ExportViewModel : ViewModelBase
                     SystemLogger.Add($"Global generiert: {Path.GetFileName(savePath)}");
                 }
 
+                // ==========================================
+                // 4. MASTER-DOKUMENT (COMBINED)
+                // ==========================================
                 if (GenerateCombinedFile)
                 {
                     Dispatcher.UIThread.Post(() => ExportStatusText = "Starte Word-Schnittstelle für den Merge...");
@@ -559,16 +621,21 @@ public partial class Step4ExportViewModel : ViewModelBase
         ExportProgress = 0;
     }
 
+    private static void CopyFileSafe(string sourcePath, string destinationPath)
+    {
+        using var sourceStream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var destStream = new FileStream(destinationPath, FileMode.Create, FileAccess.Write, FileShare.None);
+        sourceStream.CopyTo(destStream);
+    }
+
     private bool IsFileLocked(string filePath)
     {
         try
         {
-            using (var stream = new System.IO.FileStream(filePath, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.None))
-            {
-                stream.Close();
-            }
+            using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.None);
+            stream.Close();
         }
-        catch (System.IO.IOException)
+        catch (IOException)
         {
             return true;
         }

@@ -4,40 +4,49 @@
              x:DataType="vm:Step1ImportViewModel"
              x:Class="DTP.Views.Step1ImportView">
 
-<Grid RowDefinitions="Auto, Auto, *" Margin="8">
-        
+    <Grid RowDefinitions="Auto, Auto, *" Margin="8">
+
         <!-- Aktionsleiste -->
-        <Border Background="#242424" CornerRadius="4" Margin="0 0 0 8" BoxShadow="0 0 2 0 #000000">
-            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
-                <Button Content="Dateien laden / hinzufügen" Command="{Binding LoadDataCommand}" 
+        <Border Grid.Row="0" Background="#242424" CornerRadius="4" Margin="0 0 0 8" BoxShadow="0 0 2 0 #000000">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="Dateien laden / hinzufügen" Command="{Binding LoadDataCommand}"
                         Background="Transparent" Foreground="White" CornerRadius="4" Padding="12,6" FontSize="12" FontWeight="Bold"/>
-            
-                <Button Content="Tabelle leeren" Command="{Binding ClearDataCommand}" 
+
+                <Button Content="Import anpassen" Command="{Binding ReopenImportWizardCommand}"
+                        IsEnabled="{Binding HasLastLoadedFile}"
+                        ToolTip.Tip="Öffnet den Import-Assistenten erneut für die zuletzt geladene Datei"
+                        Background="Transparent" Foreground="#4DA6FF" CornerRadius="4" Padding="12,6" FontSize="12" FontWeight="Bold"/>
+
+                <Border Width="1" Background="#444" Margin="2,4"/>
+
+                <Button Content="Tabelle leeren" Command="{Binding ClearDataCommand}"
                         Background="Transparent" Foreground="White" CornerRadius="4" Padding="12,6" FontSize="12"/>
-            
-                <Button Content="Duplikate löschen" Command="{Binding RemoveDuplicatesCommand}" 
+
+                <Button Content="Duplikate löschen" Command="{Binding RemoveDuplicatesCommand}"
                         Background="Transparent" Foreground="White" CornerRadius="4" Padding="12,6" FontSize="12"/>
+
                 <Button Content="Sortieren" Command="{Binding SortDataCommand}"
                         Background="Transparent" Foreground="White" CornerRadius="4" Padding="12,6" FontSize="12"/>
-                <Border Width="1" Background="#444" Margin="5,0"/>
-            
-                <Button Content="Neue Zeile" Command="{Binding AddRowCommand}" 
+
+                <Border Width="1" Background="#444" Margin="2,4"/>
+
+                <Button Content="Neue Zeile" Command="{Binding AddRowCommand}"
                         Background="Transparent" Foreground="White" CornerRadius="4" Padding="12,6" FontSize="12" FontWeight="Bold"/>
             </StackPanel>
         </Border>
 
         <!-- Hinweis -->
-        <TextBlock Grid.Row="1" Text="Tabelle: (Rechtsklick oder 'Entf' zum Löschen einzelner Zeilen)" 
+        <TextBlock Grid.Row="1" Text="Tabelle: Drag &amp; Drop für CSV / TXT / XLSX aktiv (Rechtsklick oder 'Entf' zum Löschen einzelner Zeilen)"
                    Foreground="Gray" FontSize="11" Margin="0,0,0,5"/>
 
         <!-- Daten-Tabelle -->
         <Border Grid.Row="2" Background="Transparent" CornerRadius="4" BoxShadow="0 0 2 0 #000000" ClipToBounds="False">
-            
+
             <DataGrid ItemsSource="{Binding RawData}" SelectedItem="{Binding SelectedRow}"
                       AutoGenerateColumns="False" IsReadOnly="False"
-                      GridLinesVisibility="All" CornerRadius="4" 
+                      GridLinesVisibility="All" CornerRadius="4"
                       Background="Transparent" RowBackground="#1E1E1E">
-            
+
                 <DataGrid.Styles>
                     <Style Selector="DataGridColumnHeader">
                         <Setter Property="Background" Value="#242424"/>
@@ -60,44 +69,145 @@
                 </DataGrid.KeyBindings>
 
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Teilebezeichnung" Binding="{Binding Teilebezeichnung}" Width="*"/>
-                    <DataGridTextColumn Header="Seriennummer" Binding="{Binding Seriennummer}" Width="*"/>
+                    <DataGridTextColumn Header="Teilebezeichnung" Binding="{Binding Teilebezeichnung}" Width="2*"/>
+                    <DataGridTextColumn Header="Seriennummer" Binding="{Binding Seriennummer}" Width="1.5*"/>
+                    <DataGridTextColumn Header="2. Nummer (Nr2)" Binding="{Binding SecondNumber}" Width="*"/>
+                    <DataGridTextColumn Header="3. Nummer (Nr3)" Binding="{Binding ThirdNumber}" Width="*"/>
                 </DataGrid.Columns>
             </DataGrid>
         </Border>
 
-        <!-- Overlay Importer -->
+        <!-- Overlay Importer (Fast-Import + aufklappbare Detail-Parser-Einstellungen) -->
         <Border Grid.RowSpan="3" Background="#B3000000" IsVisible="{Binding IsPreviewOverlayVisible}" ZIndex="100">
-            
-            <Border Background="#1A1A1A" CornerRadius="8" Width="850" Height="550"
+
+            <Border Background="#1A1A1A" CornerRadius="8" Width="1020" Height="580"
                     BoxShadow="0 10 30 0 #000000" VerticalAlignment="Center" HorizontalAlignment="Center">
-                
-                <Grid RowDefinitions="Auto, Auto, *, Auto" Margin="20">
-                    
-                    <TextBlock Grid.Row="0" Text="Spaltenzuweisung &amp; Vorschau" Foreground="#2196F3" FontWeight="Bold" FontSize="16" Margin="0,0,0,15"/>
 
-                    <!-- Einstellungen -->
-                    <Border Grid.Row="1" Background="#242424" Padding="12,0" Margin="0,0,0,10" CornerRadius="4">
-                        <StackPanel Orientation="Horizontal" Spacing="20" VerticalAlignment="Center">
+                <Grid RowDefinitions="Auto, Auto, Auto, Auto, *, Auto" Margin="18">
 
-                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <TextBlock Text="Bezeichnung:" Foreground="Gray" VerticalAlignment="Center" FontSize="12"/>
-                                <ComboBox ItemsSource="{Binding ColumnNames}" SelectedIndex="{Binding SelectedBezIndex}" Width="130" MinHeight="24" Height="24" CornerRadius="4" FontSize="12" BorderThickness="0"/>
-                            </StackPanel>
-                            
-                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <TextBlock Text="Seriennummer:" Foreground="Gray" VerticalAlignment="Center" FontSize="12"/>
-                                <ComboBox ItemsSource="{Binding ColumnNames}" SelectedIndex="{Binding SelectedSnIndex}" Width="130" MinHeight="24" Height="24" CornerRadius="4" FontSize="12" BorderThickness="0"/>
+                    <!-- Kopfzeile -->
+                    <Grid Grid.Row="0" ColumnDefinitions="*, Auto" Margin="0,0,0,10">
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock Text="Import-Assistent &amp; Spaltenzuweisung" Foreground="#2196F3" FontWeight="Bold" FontSize="16"/>
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <TextBlock Text="{Binding LastLoadedFileName}" Foreground="LightGray" FontSize="11" FontWeight="SemiBold"/>
+                                <TextBlock Text="|" Foreground="#555" FontSize="11"/>
+                                <TextBlock Text="{Binding DetectedDelimiterInfo}" Foreground="#4CAF50" FontSize="11"/>
                             </StackPanel>
                         </StackPanel>
+
+                        <Button Grid.Column="1" Content="Parser anpassen" Command="{Binding ToggleParserSettingsCommand}"
+                                Background="#242424" Foreground="#4DA6FF" FontWeight="Bold" BorderThickness="0"
+                                Padding="12,6" CornerRadius="4" FontSize="12" VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <!-- Warnhinweis bei abweichender Spaltenanzahl -->
+                    <Border Grid.Row="1" IsVisible="{Binding HasImportWarning}"
+                            Background="#33FF9800"
+                            CornerRadius="4" Padding="10,6" Margin="0,0,0,10">
+                        <TextBlock Text="{Binding ImportWarningMessage}" Foreground="#FFD54F" FontSize="12" TextWrapping="Wrap"/>
                     </Border>
-                    
+
+                    <!-- Aufklappbare Detail-Parser-Einstellungen mit 3-Zeilen-Live-Vorschau -->
+                    <Border Grid.Row="2" IsVisible="{Binding IsParserSettingsExpanded}"
+                            Background="#242424"
+                            CornerRadius="4" Padding="12" Margin="0,0,0,10">
+                        <StackPanel Spacing="10">
+
+                            <!-- Zeile 1: Trennzeichen & Grundlagen -->
+                            <WrapPanel Orientation="Horizontal">
+                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
+                                    <TextBlock Text="Trennzeichen:" Foreground="LightGray" VerticalAlignment="Center" FontSize="12"/>
+                                    <ComboBox ItemsSource="{Binding DelimiterOptions}" SelectedIndex="{Binding SelectedDelimiterIndex}"
+                                              Width="175" MinHeight="26" Height="26" CornerRadius="4" FontSize="12" BorderThickness="0"/>
+                                    <TextBox Text="{Binding CustomDelimiter}" IsVisible="{Binding IsCustomDelimiterSelected}"
+                                             Width="36" MaxLength="1" MinHeight="26" Height="26" CornerRadius="4" FontSize="12"
+                                             Background="#1E1E1E" BorderThickness="0"
+                                             HorizontalContentAlignment="Center" Watermark="|"/>
+                                </StackPanel>
+
+                                <CheckBox IsChecked="{Binding RespectQuotes}" Content="Anführungszeichen (&quot;) beachten"
+                                          Foreground="White" FontSize="12" Margin="0,0,16,4" VerticalAlignment="Center"/>
+
+                                <CheckBox IsChecked="{Binding FirstRowIsHeader}" Content="1. Zeile als Überschrift"
+                                          Foreground="White" FontSize="12" Margin="0,0,0,4" VerticalAlignment="Center"/>
+                            </WrapPanel>
+
+                            <!-- Zeile 2: Nachbearbeitung / Filter -->
+                            <WrapPanel Orientation="Horizontal">
+                                <CheckBox IsChecked="{Binding TrimWhitespace}" Content="Leerzeichen trimmen"
+                                          Foreground="LightGray" FontSize="12" Margin="0,0,16,0" VerticalAlignment="Center"/>
+
+                                <CheckBox IsChecked="{Binding RemoveQuotesAfterParse}" Content="&quot; nach Parsen entfernen"
+                                          Foreground="LightGray" FontSize="12" Margin="0,0,16,0" VerticalAlignment="Center"/>
+
+                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <TextBlock Text="Zeichen entfernen:" Foreground="LightGray" VerticalAlignment="Center" FontSize="12"/>
+                                    <TextBox Text="{Binding StripCharacters}" Watermark="z.B. '#$"
+                                             Width="120" MinHeight="26" Height="26" CornerRadius="4" FontSize="12"
+                                             Background="#1E1E1E" BorderThickness="0"/>
+                                </StackPanel>
+                            </WrapPanel>
+
+                            <!-- Live-Vorschau der ersten 3 Zeilen -->
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Live-Vorschau (erste 3 Datenzeilen):" Foreground="#4DA6FF" FontSize="11" FontWeight="SemiBold"/>
+                                <DataGrid x:Name="ParserPreviewGrid" ItemsSource="{Binding ParserPreviewRows}"
+                                          AutoGenerateColumns="False" IsReadOnly="True" Height="105"
+                                          Background="#1A1A1A" RowBackground="#1E1E1E" GridLinesVisibility="All"
+                                          BorderThickness="0" CornerRadius="4">
+                                    <DataGrid.Styles>
+                                        <Style Selector="DataGridColumnHeader">
+                                            <Setter Property="Background" Value="#2C2C2C"/>
+                                            <Setter Property="Foreground" Value="#FFFFFF"/>
+                                            <Setter Property="FontWeight" Value="Bold"/>
+                                            <Setter Property="FontSize" Value="11"/>
+                                            <Setter Property="CornerRadius" Value="4"/>
+                                        </Style>
+                                    </DataGrid.Styles>
+                                </DataGrid>
+                            </StackPanel>
+
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Spalten-Zuordnung (Bezeichnung, SN, optionale 2. & 3. Nummer) -->
+                    <Border Grid.Row="3" Background="#242424" Padding="12,8" Margin="0,0,0,10" CornerRadius="4">
+                        <Grid ColumnDefinitions="*, *, *, *">
+
+                            <StackPanel Grid.Column="0" Spacing="3" Margin="0,0,8,0">
+                                <TextBlock Text="Bezeichnung:" Foreground="Gray" FontSize="11"/>
+                                <ComboBox ItemsSource="{Binding ColumnNames}" SelectedIndex="{Binding SelectedBezIndex}"
+                                          HorizontalAlignment="Stretch" MinHeight="26" Height="26" CornerRadius="4" FontSize="12" BorderThickness="0"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Spacing="3" Margin="0,0,8,0">
+                                <TextBlock Text="Seriennummer:" Foreground="Gray" FontSize="11"/>
+                                <ComboBox ItemsSource="{Binding ColumnNames}" SelectedIndex="{Binding SelectedSnIndex}"
+                                          HorizontalAlignment="Stretch" MinHeight="26" Height="26" CornerRadius="4" FontSize="12" BorderThickness="0"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2" Spacing="3" Margin="0,0,8,0">
+                                <TextBlock Text="2. Nummer (optional):" Foreground="Gray" FontSize="11"/>
+                                <ComboBox ItemsSource="{Binding OptionalColumnNames}" SelectedIndex="{Binding SelectedNr2OptionIndex}"
+                                          HorizontalAlignment="Stretch" MinHeight="26" Height="26" CornerRadius="4" FontSize="12" BorderThickness="0"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="3" Spacing="3">
+                                <TextBlock Text="3. Nummer (optional):" Foreground="Gray" FontSize="11"/>
+                                <ComboBox ItemsSource="{Binding OptionalColumnNames}" SelectedIndex="{Binding SelectedNr3OptionIndex}"
+                                          HorizontalAlignment="Stretch" MinHeight="26" Height="26" CornerRadius="4" FontSize="12" BorderThickness="0"/>
+                            </StackPanel>
+
+                        </Grid>
+                    </Border>
+
                     <!-- Vorschau-Tabelle -->
-                    <Border Grid.Row="2" Background="Transparent" CornerRadius="4" Margin="0,0,0,15" ClipToBounds="False">
-                        
-                        <DataGrid x:Name="PreviewGrid" ItemsSource="{Binding PreviewData}" AutoGenerateColumns="False" 
+                    <Border Grid.Row="4" Background="Transparent" CornerRadius="4" Margin="0,0,0,12" ClipToBounds="False">
+
+                        <DataGrid x:Name="PreviewGrid" ItemsSource="{Binding PreviewData}" AutoGenerateColumns="False"
                                   Background="Transparent" RowBackground="#1E1E1E" GridLinesVisibility="All" CornerRadius="4">
-                            
+
                             <DataGrid.Styles>
                                 <Style Selector="DataGridColumnHeader">
                                     <Setter Property="Background" Value="#242424"/>
@@ -110,19 +220,31 @@
                             <DataGrid.Columns>
                                 <DataGridTemplateColumn Header="Import" Width="70">
                                     <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
+                                        <DataTemplate x:DataType="vm:PreviewRow">
                                             <CheckBox IsChecked="{Binding IsIncluded}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0"/>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>                                
+                                </DataGridTemplateColumn>
                             </DataGrid.Columns>
                         </DataGrid>
                     </Border>
 
-                    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-                        <Button Content="Abbrechen" Command="{Binding CancelPreviewCommand}" Background="Transparent" Foreground="White" Padding="12,6" CornerRadius="4" FontSize="12"/>
-                        <Button Content="Daten importieren" Command="{Binding ConfirmImportCommand}" Background="#4CAF50" Foreground="White" FontWeight="Bold" Padding="12,6" CornerRadius="4" FontSize="12"/>
-                    </StackPanel>
+                    <!-- Footer: Muster speichern & Aktionen -->
+                    <Grid Grid.Row="5" ColumnDefinitions="*, Auto">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                            <Button Content="Als Standard-Muster speichern" Command="{Binding SaveImportPatternCommand}"
+                                    Background="#242424" Foreground="White" BorderThickness="0" Padding="10,6" CornerRadius="4" FontSize="12"/>
+                            <CheckBox IsChecked="{Binding AutoApplySavedPattern}" Content="Auto-Import (Wizard künftig überspringen)"
+                                      Foreground="LightGray" FontSize="11" VerticalAlignment="Center"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                            <Button Content="Abbrechen" Command="{Binding CancelPreviewCommand}"
+                                    Background="Transparent" Foreground="White" Padding="12,6" CornerRadius="4" FontSize="12"/>
+                            <Button Content="Daten importieren" Command="{Binding ConfirmImportCommand}"
+                                    Background="#4CAF50" Foreground="White" FontWeight="Bold" Padding="12,6" CornerRadius="4" FontSize="12"/>
+                        </StackPanel>
+                    </Grid>
 
                 </Grid>
             </Border>
